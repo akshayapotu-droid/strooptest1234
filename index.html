@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stroop Test</title>
+<style>
+  body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
+  #word { font-size: 50px; margin: 50px; }
+  button { font-size: 20px; margin: 10px; padding: 10px 20px; }
+  #start { font-size: 25px; padding: 15px 30px; }
+</style>
+</head>
+<body>
+
+<h1>Stroop Test</h1>
+<div id="instructions">
+  <p>Click "Start Test" to begin.</p>
+  <p>Press the button that matches the <strong>COLOR OF THE WORD</strong>, not the word itself.</p>
+  <p>You can use touch screen or keyboard keys (R=Red, B=Blue, G=Green, Y=Yellow).</p>
+  <button id="start">Start Test</button>
+</div>
+
+<div id="test" style="display:none;">
+  <div id="word"></div>
+  <button class="colorBtn" data-color="red" style="background-color:red;color:white;">Red</button>
+  <button class="colorBtn" data-color="blue" style="background-color:blue;color:white;">Blue</button>
+  <button class="colorBtn" data-color="green" style="background-color:green;color:white;">Green</button>
+  <button class="colorBtn" data-color="yellow" style="background-color:yellow;">Yellow</button>
+</div>
+
+<div id="results" style="display:none;">
+  <h2>Results</h2>
+  <div id="summary"></div>
+  <p>Copy and save this data: <pre id="data"></pre></p>
+</div>
+
+<script>
+const colors = ["red", "blue", "green", "yellow"];
+let trials = [];
+let trialIndex = 0;
+let startTime;
+let results = [];
+
+function createTrials(numTrials = 20) {
+  let t = [];
+  for (let i = 0; i < numTrials; i++) {
+    const word = colors[Math.floor(Math.random() * colors.length)];
+    let color;
+    // 50% congruent, 50% incongruent
+    if (Math.random() < 0.5) color = word; // congruent
+    else {
+      do { color = colors[Math.floor(Math.random() * colors.length)]; } 
+      while(color === word); // incongruent
+    }
+    t.push({ word, color, type: word===color ? 'congruent':'incongruent' });
+  }
+  return t;
+}
+
+function showNextTrial() {
+  if (trialIndex >= trials.length) return endTest();
+  const trial = trials[trialIndex];
+  const wordDiv = document.getElementById("word");
+  wordDiv.textContent = trial.word;
+  wordDiv.style.color = trial.color;
+  startTime = new Date().getTime();
+}
+
+function recordResponse(colorChosen) {
+  const trial = trials[trialIndex];
+  const reactionTime = new Date().getTime() - startTime;
+  const correct = trial.color === colorChosen;
+  results.push({ ...trial, colorChosen, correct, reactionTime });
+  trialIndex++;
+  showNextTrial();
+}
+
+document.getElementById("start").addEventListener("click", () => {
+  document.getElementById("instructions").style.display = "none";
+  document.getElementById("test").style.display = "block";
+  trials = createTrials(20);
+  trialIndex = 0;
+  results = [];
+  showNextTrial();
+});
+
+document.querySelectorAll(".colorBtn").forEach(btn => {
+  btn.addEventListener("click", e => recordResponse(e.target.dataset.color));
+});
+
+document.addEventListener("keydown", e => {
+  const keyMap = {r:"red", b:"blue", g:"green", y:"yellow"};
+  if(keyMap[e.key.toLowerCase()]) recordResponse(keyMap[e.key.toLowerCase()]);
+});
+
+function endTest() {
+  document.getElementById("test").style.display = "none";
+  document.getElementById("results").style.display = "block";
+
+  const congruentTrials = results.filter(r=>r.type==='congruent');
+  const incongruentTrials = results.filter(r=>r.type==='incongruent');
+
+  const summary = `
+Congruent trials: ${congruentTrials.length}, Incorrect: ${congruentTrials.filter(r=>!r.correct).length}, Avg RT: ${Math.round(congruentTrials.reduce((a,b)=>a+b.reactionTime,0)/congruentTrials.length)} ms
+Incongruent trials: ${incongruentTrials.length}, Incorrect: ${incongruentTrials.filter(r=>!r.correct).length}, Avg RT: ${Math.round(incongruentTrials.reduce((a,b)=>a+b.reactionTime,0)/incongruentTrials.length)} ms
+  `;
+  document.getElementById("summary").textContent = summary;
+  document.getElementById("data").textContent = JSON.stringify(results, null, 2);
+}
+</script>
+
+</body>
+</html>
